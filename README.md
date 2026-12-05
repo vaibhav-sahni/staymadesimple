@@ -19,7 +19,7 @@ Welcome to **XOOMS** – your gateway to verified, premium rental properties wor
 
 XOOMS is a comprehensive property rental platform designed for both property owners and renters. Whether you're looking to book your next premium stay or manage a global property portfolio, XOOMS [...]
 
-**Verified Living Standards** • **Global Properties** • **Secure Transactions** • **Easy Management**
+**Verified Living Standards** • **Global Properties** • **Easy Management**
 
 ---
 
@@ -39,7 +39,6 @@ XOOMS is a modern web application that connects property owners with renters see
 - **Verified Quality**: All properties are verified to ensure premium standards
 - **Secure Booking**: Book your stay with confidence through our secure platform
 - **User Profile**: Create an account and manage your bookings and preferences
-- **Payment Security**: Safe and encrypted payment processing
 
 ### For Admins
 - **Platform Management**: Monitor all properties and user accounts
@@ -55,9 +54,7 @@ XOOMS is a modern web application that connects property owners with renters see
 ### For Property Owners
 
 **1. Create an Account**
-- Sign up with email or use Google/Apple authentication
 - Complete your profile with contact information
-- Verify your email address
 
 **2. Add a Property**
 - Click "Add Property" from your dashboard
@@ -82,9 +79,8 @@ XOOMS is a modern web application that connects property owners with renters see
 ### For Renters
 
 **1. Create Your Account**
-- Sign up with email or OAuth (Google/Apple)
+- Sign up with email and password
 - Complete your profile
-- Save payment information for smooth checkout
 
 **2. Search for Properties**
 - Use the search bar to find properties by location
@@ -95,8 +91,6 @@ XOOMS is a modern web application that connects property owners with renters see
 **3. Book Your Stay**
 - Select your check-in and check-out dates
 - Review the total price and terms
-- Complete the booking with secure payment
-- Receive confirmation email with property details
 - Access property information and owner contact details
 
 **4. Enjoy Your Stay**
@@ -135,13 +129,12 @@ XOOMS is a modern web application that connects property owners with renters see
 
 ✅ **Multi-Role System** - Admin, owner, and renter functionalities  
 ✅ **Property Verification** - Quality control and trust building  
-✅ **Secure Authentication** - Email/password + OAuth support  
+✅ **Secure Authentication** - Email/password with JWT  
 ✅ **Property Management** - Easy listing, updating, and removal  
 ✅ **Advanced Search** - Filter by location, dates, and property type  
 ✅ **Responsive Design** - Works perfectly on desktop and mobile  
 ✅ **Booking System** - Seamless reservation management  
 ✅ **User Profiles** - Personalized dashboards for all users  
-✅ **Payment Integration** - Secure transaction processing  
 ✅ **Review System** - Community feedback and ratings  
 
 ---
@@ -365,8 +358,7 @@ staymadesimple/
 5. Click a property to see full details and photos
 6. Select your check-in and check-out dates
 7. Click "Book Now"
-8. Review booking details and confirm payment
-9. Receive confirmation email immediately
+8. Review booking details and confirm the booking
 
 ### How to Verify Properties (As Admin)
 
