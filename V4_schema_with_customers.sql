@@ -82,6 +82,7 @@ CREATE TABLE customers (
   user_id BIGINT UNIQUE NOT NULL,
   full_name TEXT NOT NULL,
   email citext UNIQUE NOT NULL,
+  phone TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
@@ -162,7 +163,7 @@ CREATE INDEX IF NOT EXISTS idx_review_property ON review(property_id);
 
 -- NO OVERLAPPING ACTIVE BOOKINGS PER ROOM
 ALTER TABLE booking
-  ADD CONSTRAINT IF NOT EXISTS no_room_overlap
+  ADD CONSTRAINT no_room_overlap
   EXCLUDE USING gist (
     room_id WITH =,
     daterange(start_date, end_date, '[)') WITH &&

@@ -42,3 +42,7 @@ async def start_background_tasks():
 	except Exception:
 		import logging, traceback
 		logging.getLogger(__name__).exception("Failed to start background tasks: %s", traceback.format_exc())
+
+@app.get("/health")
+def health():
+	return {"status": "ok"}
