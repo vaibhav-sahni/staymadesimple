@@ -141,92 +141,94 @@ XOOMS is a modern web application that connects property owners with renters see
 
 ## Getting Started
 
+XOOMS is fully containerised. One command brings up the database, the API and the web frontend.
+
 ### What You Need
 
-Before you start, make sure you have:
-- **Node.js** (version 18 or newer)
-- **Python** (version 3.9 or newer)
-- **PostgreSQL** database
-- A code editor (VS Code recommended)
-- Git for version control
+- [Docker](https://docs.docker.com/get-docker/) with Docker Compose v2
+- Git
 
-### Quick Setup
-
-#### 1. Download the Project
+### Quick Start (Docker)
 
 ```bash
 git clone https://github.com/vaibhav-sahni/staymadesimple.git
 cd staymadesimple
+
+# Create a .env file next to compose.yaml
+cat > .env <<'ENV'
+DB_PASSWORD=choose-a-db-password
+SECRET_KEY=choose-a-long-random-secret
+ENV
+
+# Build and start everything
+docker compose up --build
 ```
 
-#### 2. Set Up the Backend
+Once the containers are healthy:
+
+| Service  | URL                            |
+|----------|--------------------------------|
+| Frontend | http://localhost:8080          |
+| API      | http://localhost:8000          |
+| API docs | http://localhost:8000/docs     |
+
+The frontend's nginx proxies `/api/*` to the API container, so the browser only needs to talk to port 8080.
+
+### Services
+
+| Service | Image / Build        | Description |
+|---------|----------------------|-------------|
+| `db`    | `./db` (PostgreSQL 16) | On first start, creates `auth_db` and `rental_db`, applies `V4_schema_with_customers.sql` and loads `V4_seed_data.sql` |
+| `api`   | `./Dockerfile` (Python 3.12) | FastAPI app served by uvicorn on port 8000, runs as a non-root user, exposes `/health` |
+| `web`   | `./app/frontend/Dockerfile` | React app built with Vite, served by nginx on port 80 (mapped to 8080) |
+
+### Useful Commands
 
 ```bash
-# Create a virtual environment
-python3 -m venv venv
-
-# Activate it
-source venv/bin/activate    # On Mac/Linux
-# or
-venv\Scripts\activate       # On Windows
-
-# Install dependencies
-pip install -r requirements.txt
+docker compose up -d --build   # start in the background
+docker compose logs -f api     # follow API logs
+docker compose down            # stop containers (data is kept)
+docker compose down -v         # stop and delete the database volume
 ```
 
-#### 3. Set Up the Frontend
-
-```bash
-cd app/frontend
-
-# Install packages
-npm install
-
-# Copy environment file
-cp .env.example .env
-```
-
-#### 4. Set Up Your Database
-
-```bash
-# Create a PostgreSQL database
-createdb auth_db
-```
+> The database init scripts only run on the first start, when the `pgdata` volume is empty. To re-seed, run `docker compose down -v` and start again.
 
 ---
 
-## Running the Application
+## Running Without Docker (Development)
 
-### Start the Backend
+Requires Node.js 18+, Python 3.9+ and a local PostgreSQL.
+
+**Database**
 
 ```bash
-# Make sure virtual environment is activated
-source venv/bin/activate
+createdb auth_db
+createdb rental_db
+# Apply V4_schema_with_customers.sql (split at "SECTION B - RENTAL DB" between the two
+# databases) and V4_seed_data.sql, as done in db/init/01-init.sh
+```
 
-# Set up your environment variables
+**Backend**
+
+```bash
+python3 -m venv venv
+source venv/bin/activate    # venv\Scripts\activate on Windows
+pip install -r requirements.txt
+
 export AUTH_DATABASE_URL="postgresql://postgres:password@localhost:5432/auth_db"
+export RENTAL_DATABASE_URL="postgresql://postgres:password@localhost:5432/rental_db"
 export SECRET_KEY="your-secret-key-here"
 
-# Run the server
 uvicorn app.main:app --reload --port 8000
 ```
 
-The backend will be available at: **http://localhost:8000**
-
-Access the API documentation at: **http://localhost:8000/docs**
-
-### Start the Frontend
-
-Open a new terminal:
+**Frontend** (new terminal)
 
 ```bash
 cd app/frontend
-
-# Start the development server
-npm start
+npm install
+npm run dev
 ```
-
-The frontend will be available at: **http://localhost:3000**
 
 ---
 
@@ -285,28 +287,14 @@ GET /api/bookings/my-bookings
 
 ## 📋 Environment Setup
 
-### Backend Configuration (.env)
+### Docker (root `.env`)
 
-```env
-# Database connection
-AUTH_DATABASE_URL=postgresql://postgres:password@localhost:5432/auth_db
+| Variable      | Purpose |
+|---------------|---------|
+| `DB_PASSWORD` | Password for the PostgreSQL `postgres` user, shared by the `db` and `api` containers |
+| `SECRET_KEY`  | Secret used by the API to sign JWTs |
 
-# Security key for sessions
-SECRET_KEY=your-very-long-random-secret-key
-
-# Optional API keys
-GEMINI_API_KEY=your-gemini-api-key
-```
-
-### Frontend Configuration (app/frontend/.env)
-
-```env
-# Gemini API for AI features
-GEMINI_API_KEY=your-gemini-api-key
-
-# Your app URL
-APP_URL=http://localhost:3000
-```
+The API container receives `AUTH_DATABASE_URL` and `RENTAL_DATABASE_URL` from `compose.yaml`, so you do not need to set them yourself. The `.env` file is git-ignored.
 
 ---
 
@@ -315,19 +303,20 @@ APP_URL=http://localhost:3000
 ```
 staymadesimple/
 ├── app/
-│   └── frontend/              # React web interface
-│       ├── src/
-│       │   ├── components/    # UI components
-│       │   ├── pages/         # Page screens
-│       │   ├── App.tsx        # Main app
-│       │   └── main.tsx       # Entry point
-│       ├── package.json
-│       └── .env.example
-│
-├── requirements.txt           # Python packages
-├── app/main.py               # Backend server
-├── .env.example              # Environment template
-└── README.md                 # This file
+│   ├── main.py                # FastAPI entry point (includes /health)
+│   ├── auth.py, bookings.py, properties.py, owner.py, admin.py, customers.py
+│   └── frontend/              # React + Vite web interface
+│       ├── Dockerfile         # Multi-stage build: Node -> nginx
+│       └── nginx.conf         # Serves the UI and proxies /api to the API
+├── db/
+│   ├── Dockerfile             # PostgreSQL 16 image
+│   └── init/01-init.sh        # Creates databases, applies schema and seed data
+├── V4_schema_with_customers.sql
+├── V4_seed_data.sql
+├── Dockerfile                 # API image
+├── compose.yaml               # db + api + web
+├── requirements.txt
+└── README.md
 ```
 
 ---
@@ -378,6 +367,7 @@ staymadesimple/
 **Backend:** FastAPI for reliable APIs  
 **Database:** PostgreSQL for data storage  
 **Authentication:** Secure JWT-based login system  
+**Deployment:** Docker & Docker Compose (nginx, uvicorn, PostgreSQL 16)  
 **Styling:** Tailwind CSS for responsive design  
 
 ---
@@ -406,4 +396,4 @@ Built by
 ---
 
 **Version:** 1.0.0  
-**Last Updated:** April 2026
+**Last Updated:** December 2026
