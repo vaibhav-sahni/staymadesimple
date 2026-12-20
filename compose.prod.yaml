@@ -1,0 +1,49 @@
+# Production stack: pulls prebuilt images from Docker Hub (linux/amd64 + arm64).
+# Usage: docker compose -f compose.prod.yaml up -d
+# Needs a .env next to this file (see .env.example).
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      POSTGRES_DB: auth_db
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init/01-init.sh:/docker-entrypoint-initdb.d/01-init.sh:ro
+      - ./V4_schema_with_customers.sql:/sql/V4_schema_with_customers.sql:ro
+      - ./V4_seed_data.sql:/sql/V4_seed_data.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h localhost -U postgres -d rental_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    image: vaibhavsahni0603/xooms-api:${IMAGE_TAG:-0.1.0}
+    restart: unless-stopped
+    environment:
+      AUTH_DATABASE_URL: postgresql://postgres:${DB_PASSWORD}@db:5432/auth_db
+      RENTAL_DATABASE_URL: postgresql://postgres:${DB_PASSWORD}@db:5432/rental_db
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
+    # Not published: only reachable by the web container over the compose network.
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  web:
+    image: vaibhavsahni0603/xooms-web:${IMAGE_TAG:-0.1.0}
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
