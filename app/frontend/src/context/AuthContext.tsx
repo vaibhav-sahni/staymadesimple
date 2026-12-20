@@ -11,6 +11,7 @@ interface User {
 interface AuthContextType {
   user: User | null;
   login: (email: string, password: string) => Promise<void>;
+  signup: (fullName: string, email: string, password: string, role: string) => Promise<void>;
   logout: () => void;
   showWelcome: boolean;
   setShowWelcome: (show: boolean) => void;
@@ -43,13 +44,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })();
   }, []);
 
-  const login = async (email: string, password: string) => {
-    const res: any = await apiFetch('/login', {
-      method: 'POST',
-      body: JSON.stringify({ email, password }),
-    });
-    const token = res?.access_token;
-    if (!token) throw new Error('No token returned');
+  const startSession = async (token: string) => {
     localStorage.setItem('sms_token', token);
     // fetch profile
     const me = await apiFetch('/me');
@@ -60,13 +55,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setTimeout(() => setShowWelcome(false), 3000);
   };
 
+  const login = async (email: string, password: string) => {
+    const res: any = await apiFetch('/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    });
+    const token = res?.access_token;
+    if (!token) throw new Error('No token returned');
+    await startSession(token);
+  };
+
+  const signup = async (fullName: string, email: string, password: string, role: string) => {
+    const res: any = await apiFetch('/signup', {
+      method: 'POST',
+      body: JSON.stringify({ full_name: fullName, email, password, role }),
+    });
+    const token = res?.access_token;
+    if (!token) throw new Error('No token returned');
+    await startSession(token);
+  };
+
   const logout = () => {
     setUser(null);
     localStorage.removeItem('sms_user_role');
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, showWelcome, setShowWelcome }}>
+    <AuthContext.Provider value={{ user, login, signup, logout, showWelcome, setShowWelcome }}>
       {children}
     </AuthContext.Provider>
   );

@@ -1,10 +1,40 @@
 import { motion } from 'motion/react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Mail, Lock, User } from 'lucide-react';
-import { useState } from 'react';
+import { useState, FormEvent, useEffect } from 'react';
+import { useAuth } from '../context/AuthContext';
 
 export default function Signup() {
   const [showPassword, setShowPassword] = useState(false);
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [role, setRole] = useState('User');
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState('');
+  const { signup, user } = useAuth();
+  const navigate = useNavigate();
+
+  // Redirect once the new account is logged in
+  useEffect(() => {
+    if (user && user.role) {
+      navigate(user.role === 'Admin' ? '/admin' : '/dashboard');
+    }
+  }, [user, navigate]);
+
+  const handleSignup = async (e: FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setIsLoading(true);
+    try {
+      await signup(fullName, email, password, role);
+    } catch (err) {
+      setIsLoading(false);
+      let msg = err instanceof Error ? err.message : 'Sign up failed';
+      try { msg = JSON.parse(msg).detail || msg; } catch { /* plain text */ }
+      setError(typeof msg === 'string' ? msg : 'Sign up failed');
+    }
+  };
 
   return (
     <div className="min-h-screen bg-bone flex items-center justify-center p-4 md:p-8">
@@ -35,12 +65,16 @@ export default function Signup() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.3, duration: 0.8 }}
               className="space-y-3"
+              onSubmit={handleSignup}
             >
               <div className="space-y-1.5">
                 <label className="text-[10px] uppercase tracking-widest text-charcoal/50 font-bold">Full Name</label>
                 <div className="relative">
                   <User className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-charcoal/30" />
                   <input 
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    required
                     type="text" 
                     placeholder="Enter your name" 
                     className="w-full bg-bone/30 border border-charcoal/10 rounded-xl py-3 pl-10 pr-4 text-sm text-charcoal placeholder:text-charcoal/30 outline-none focus:border-charcoal/30 focus:bg-bone/50 transition-all"
@@ -53,6 +87,9 @@ export default function Signup() {
                 <div className="relative">
                   <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-charcoal/30" />
                   <input 
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
                     type="email" 
                     placeholder="Enter your email" 
                     className="w-full bg-bone/30 border border-charcoal/10 rounded-xl py-3 pl-10 pr-4 text-sm text-charcoal placeholder:text-charcoal/30 outline-none focus:border-charcoal/30 focus:bg-bone/50 transition-all"
@@ -65,6 +102,10 @@ export default function Signup() {
                 <div className="relative">
                   <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-charcoal/30" />
                   <input 
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    minLength={6}
                     type={showPassword ? "text" : "password"} 
                     placeholder="Create a password" 
                     className="w-full bg-bone/30 border border-charcoal/10 rounded-xl py-3 pl-10 pr-10 text-sm text-charcoal placeholder:text-charcoal/30 outline-none focus:border-charcoal/30 focus:bg-bone/50 transition-all"
@@ -79,8 +120,22 @@ export default function Signup() {
                 </div>
               </div>
 
-              <button className="w-full bg-charcoal text-white py-3.5 rounded-xl font-sans text-xs uppercase tracking-widest font-bold hover:bg-black transition-all hover:scale-[1.01] active:scale-[0.99]">
-                Sign Up
+              <div className="space-y-1.5">
+                <label className="text-[10px] uppercase tracking-widest text-charcoal/50 font-bold">I want to</label>
+                <select
+                  value={role}
+                  onChange={(e) => setRole(e.target.value)}
+                  className="w-full bg-bone/30 border border-charcoal/10 rounded-xl py-3 px-4 text-sm text-charcoal outline-none focus:border-charcoal/30 focus:bg-bone/50 transition-all"
+                >
+                  <option value="User">Book stays</option>
+                  <option value="Owner">List my property</option>
+                </select>
+              </div>
+
+              {error && <p className="text-xs text-red-600">{error}</p>}
+
+              <button type="submit" disabled={isLoading} className="w-full disabled:opacity-60 bg-charcoal text-white py-3.5 rounded-xl font-sans text-xs uppercase tracking-widest font-bold hover:bg-black transition-all hover:scale-[1.01] active:scale-[0.99]">
+                {isLoading ? 'Creating account...' : 'Sign Up'}
               </button>
             </motion.form>
 
