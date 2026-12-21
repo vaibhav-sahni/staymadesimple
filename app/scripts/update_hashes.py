@@ -1,11 +1,19 @@
+"""Reset the demo users' password hashes in auth_db.
+
+Usage:
+    AUTH_DATABASE_URL=postgresql://user:password@host:5432/auth_db python app/scripts/update_hashes.py
+
+The connection string comes from the environment (the same variable the app uses),
+so no database password is stored in the repository.
+"""
+import os
+import sys
+
 import psycopg2
 
-DB_PARAMS = {
-    'dbname': 'auth_db',
-    'user': 'postgres',
-    'password': 'vaibhav',
-    'host': 'localhost',
-}
+DATABASE_URL = os.environ.get("AUTH_DATABASE_URL")
+if not DATABASE_URL:
+    sys.exit("Set AUTH_DATABASE_URL, e.g. postgresql://postgres:<password>@localhost:5432/auth_db")
 
 HASHES = [
     ("pbkdf2$200000$1ffaa1edfec9d32f91b9e7119f93776a$dc3b47942c7f8001147fa6c92ec125f31548bc8408032664e05657f1db3ceb4a", 1002),
@@ -15,7 +23,7 @@ HASHES = [
 
 
 def main():
-    conn = psycopg2.connect(**DB_PARAMS)
+    conn = psycopg2.connect(DATABASE_URL)
     cur = conn.cursor()
     for pw, uid in HASHES:
         cur.execute("UPDATE users_auth SET password_hash = %s WHERE user_id = %s", (pw, uid))
