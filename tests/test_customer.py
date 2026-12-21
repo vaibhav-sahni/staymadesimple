@@ -61,7 +61,6 @@ class TestUpdate:
 
 
 class TestCancel:
-    @pytest.mark.xfail(strict=True, reason="BUG: cancel_booking_customer calls session.begin() after the session already auto-started a transaction -> 500")
     def test_cancel_my_booking(self, client, as_user, db, add_booking):
         bid = add_booking("alice", db.room1_id)
         assert client.delete(f"/customer/mybookings/{bid}", headers=as_user("alice")).status_code == 204
@@ -71,6 +70,14 @@ class TestCancel:
     def test_cannot_cancel_someone_elses_booking(self, client, as_user, db, add_booking):
         bobs = add_booking("bob", db.room1_id)
         assert client.delete(f"/customer/mybookings/{bobs}", headers=as_user("alice")).status_code == 404
+        # and it was left untouched
+        assert client.get(f"/customer/mybookings/{bobs}", headers=as_user("bob")).json()["booking_status"] == "Active"
+
+    def test_cancelled_booking_frees_up_the_room(self, client, as_user, db, add_booking):
+        bid = add_booking("alice", db.room1_id)
+        client.delete(f"/customer/mybookings/{bid}", headers=as_user("alice"))
+        rooms = {r["room_number"]: r for r in client.get(f"/properties/{db.prop_id}/rooms").json()}
+        assert rooms["R1"]["is_booked"] is False
 
     def test_cancel_missing_booking_is_404(self, client, as_user):
         assert client.delete("/customer/mybookings/9999", headers=as_user("alice")).status_code == 404

@@ -35,7 +35,10 @@ def login(form: LoginRequest, session: Session = Depends(get_auth_session)):
 def signup(payload: SignupRequest, auth_session: Session = Depends(get_auth_session), rental_session: Session = Depends(get_rental_session)):
     # Create user in auth DB
     role_val = payload.role.capitalize()
-    if role_val not in ("Admin", "Owner", "User"):
+    if role_val == "Admin":
+        # Admin accounts must never be self-service; they are created directly in the database.
+        raise HTTPException(status_code=403, detail="Admin accounts cannot be created through signup")
+    if role_val not in ("Owner", "User"):
         raise HTTPException(status_code=400, detail="Invalid role")
 
     # Create auth user in its own transaction

@@ -77,11 +77,14 @@ def cancel_booking_customer(booking_id: int, current_user=Depends(get_current_us
         if not booking or booking.customer_id != cust.customer_id:
             raise HTTPException(status_code=404, detail="Booking not found")
 
+        # The session already auto-started a transaction (session.get above), so
+        # calling session.begin() here raised "transaction already begun" -> 500.
+        booking.booking_status = 'Cancelled'
+        session.add(booking)
         try:
-            with session.begin():
-                booking.booking_status = 'Cancelled'
-                session.add(booking)
+            session.commit()
         except Exception:
+            session.rollback()
             raise
 
         return None

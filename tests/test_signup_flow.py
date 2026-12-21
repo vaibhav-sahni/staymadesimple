@@ -65,6 +65,15 @@ def test_duplicate_email_is_rejected(client):
     assert "already exists" in res.json()["detail"]
 
 
-@pytest.mark.xfail(strict=True, reason="BUG: anyone can self-register as role 'Admin' and then call every /admin endpoint")
-def test_cannot_self_register_as_admin(client):
-    assert client.post("/signup", json={**NEW_USER, "role": "Admin"}).status_code in (400, 403)
+@pytest.mark.parametrize("role", ["Admin", "admin", "ADMIN"])
+def test_cannot_self_register_as_admin(client, db, role):
+    res = client.post("/signup", json={**NEW_USER, "role": role})
+    assert res.status_code == 403
+    # ...and no account was created as a side effect
+    with Session(db.auth_engine) as s:
+        assert s.exec(select(UserAuth).where(UserAuth.email == "new@x.com")).first() is None
+    assert client.post("/login", json={"email": "new@x.com", "password": NEW_USER["password"]}).status_code == 401
+
+
+def test_unknown_role_is_still_400(client):
+    assert client.post("/signup", json={**NEW_USER, "role": "Hacker"}).status_code == 400
