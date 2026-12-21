@@ -29,7 +29,7 @@ Or, with Docker already installed: clone the repo, `cp .env.example .env`, put r
 ```bash
 cd /opt/xooms
 docker compose -f compose.prod.yaml logs -f api
-# Update to a new image tag: edit IMAGE_TAG in .env, then
+# Update to a new image version: set API_TAG and/or WEB_TAG in .env, then
 docker compose -f compose.prod.yaml pull && docker compose -f compose.prod.yaml up -d
 # Reset DB (DELETES DATA; init/seed run only on an empty volume)
 docker compose -f compose.prod.yaml down -v && docker compose -f compose.prod.yaml up -d
