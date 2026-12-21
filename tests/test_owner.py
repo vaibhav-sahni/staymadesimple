@@ -32,7 +32,6 @@ class TestCreateProperty:
         body = {k: v for k, v in NEW_PROPERTY.items() if k != "property_type"}
         assert client.post("/owner/properties", headers=as_user("owner"), json=body).json()["property_type"] == "Other"
 
-    @pytest.mark.xfail(strict=True, reason="BUG: create_property has no `except HTTPException: raise`, so its 404 becomes a 500")
     def test_owner_login_without_customer_profile_is_404(self, client, db, as_user):
         from sqlmodel import Session
         from app.models import UserAuth
@@ -46,6 +45,21 @@ class TestCreateProperty:
 
 
 class TestMyProperties:
+    def test_owner_without_owner_record_is_403_not_500(self, client, db):
+        # A user whose token says Owner, with a customer profile but no owner row.
+        from sqlmodel import Session
+        from app.auth import create_access_token
+        from app.models import Customer, UserAuth
+
+        with Session(db.auth_engine) as a, Session(db.rental_engine) as r:
+            a.add(UserAuth(user_id=88, email="half@x.com", password_hash="-", role="Owner", verification_status="Verified"))
+            a.commit()
+            r.add(Customer(user_id=88, full_name="Half", email="half@x.com"))
+            r.commit()
+        h = {"Authorization": "Bearer " + create_access_token({"sub": "88", "role": "Owner"})}
+        assert client.get("/owner/properties", headers=h).status_code == 403
+        assert client.post("/owner/properties", headers=h, json=NEW_PROPERTY).status_code == 403
+
     def test_lists_only_my_properties(self, client, as_user, db):
         rows = client.get("/owner/properties", headers=as_user("owner")).json()
         assert [r["property_id"] for r in rows] == [db.prop_id]

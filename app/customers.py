@@ -29,6 +29,16 @@ def update_booking_customer(booking_id: int, payload: BookingUpdate, current_use
         if not booking or booking.customer_id != cust.customer_id:
             raise HTTPException(status_code=404, detail="Booking not found")
 
+        from .booking_rules import check_date_order, find_conflict
+        new_start = payload.start_date if payload.start_date is not None else booking.start_date
+        new_end = payload.end_date if payload.end_date is not None else booking.end_date
+        new_status = payload.booking_status if payload.booking_status is not None else booking.booking_status
+        if new_start and new_end:
+            check_date_order(str(new_start), str(new_end))
+            if new_status == "Active" and find_conflict(session, booking.room_id, str(new_start), str(new_end),
+                                                        exclude_booking_id=booking.booking_id):
+                raise HTTPException(status_code=409, detail="Room is already booked for those dates")
+
         if payload.start_date is not None:
             booking.start_date = payload.start_date
         if payload.end_date is not None:

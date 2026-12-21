@@ -5,7 +5,7 @@ from typing import List
 from .db import get_rental_session, get_auth_session
 from .deps import require_role
 from .models import Property, Owner, Customer, UserAuth
-from .schemas import PropertyRead
+from .schemas import PropertyRead, UnverifiedPropertyRead
 from .models import Booking, Room
 from sqlmodel import and_, func
 from typing import Optional
@@ -48,7 +48,7 @@ def admin_list_properties(session: Session = Depends(get_rental_session), curren
         raise HTTPException(status_code=500, detail=f"Internal server error\n{tb}")
 
 
-@router.get("/properties/unverified", response_model=List[PropertyRead])
+@router.get("/properties/unverified", response_model=List[UnverifiedPropertyRead])
 def admin_list_unverified_properties(session: Session = Depends(get_rental_session), current_user=Depends(require_role("Admin"))):
     try:
         # return properties that are pending verification, include owner name/email

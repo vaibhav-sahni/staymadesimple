@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional, List
 from datetime import datetime
 
@@ -54,6 +54,11 @@ class PropertyRead(BaseModel):
     availability_text: Optional[str] = None
 
 
+class UnverifiedPropertyRead(PropertyRead):
+    owner_name: Optional[str] = None
+    owner_email: Optional[str] = None
+
+
 class BookingRead(BaseModel):
     booking_id: int
     property_id: int
@@ -104,7 +109,7 @@ class RoomAvailability(BaseModel):
 
 
 class ReviewCreate(BaseModel):
-    rating: int
+    rating: int = Field(ge=1, le=5)
     review_text: Optional[str] = None
 
 

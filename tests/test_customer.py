@@ -53,6 +53,22 @@ class TestUpdate:
         assert res.json()["end_date"] == "2026-03-01"
         assert res.json()["start_date"] == "2026-01-01"  # untouched
 
+    def test_end_before_start_is_rejected(self, client, as_user, db, add_booking):
+        bid = add_booking("alice", db.room1_id)
+        res = client.put(f"/customer/mybookings/{bid}", headers=as_user("alice"), json={"end_date": "2025-12-01"})
+        assert res.status_code == 422
+
+    def test_cannot_extend_into_another_guests_stay(self, client, as_user, db, add_booking):
+        bid = add_booking("alice", db.room1_id, start="2026-01-01", end="2026-02-01")
+        add_booking("bob", db.room1_id, start="2026-02-10", end="2026-03-01")
+        res = client.put(f"/customer/mybookings/{bid}", headers=as_user("alice"), json={"end_date": "2026-02-15"})
+        assert res.status_code == 409
+
+    def test_can_shorten_own_stay(self, client, as_user, db, add_booking):
+        bid = add_booking("alice", db.room1_id, start="2026-01-01", end="2026-02-01")
+        res = client.put(f"/customer/mybookings/{bid}", headers=as_user("alice"), json={"end_date": "2026-01-20"})
+        assert res.status_code == 200  # a booking never conflicts with itself
+
     def test_cannot_update_someone_elses_booking(self, client, as_user, db, add_booking):
         bobs = add_booking("bob", db.room1_id)
         res = client.put(f"/customer/mybookings/{bobs}", headers=as_user("alice"), json={"end_date": "2030-01-01"})

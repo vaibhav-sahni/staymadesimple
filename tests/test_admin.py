@@ -12,7 +12,6 @@ class TestProperties:
         rows = {p["property_id"]: p for p in client.get("/admin/properties", headers=as_user("admin")).json()}
         assert rows[db.prop_id]["average_rent"] == 15000.0  # (10000 + 20000) / 2
 
-    @pytest.mark.xfail(strict=True, reason="BUG: response_model=PropertyRead drops owner_name/owner_email that the endpoint builds")
     def test_unverified_lists_only_pending_with_owner_details(self, client, as_user, db):
         res = client.get("/admin/properties/unverified", headers=as_user("admin"))
         assert res.status_code == 200

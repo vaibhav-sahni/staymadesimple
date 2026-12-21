@@ -94,6 +94,8 @@ def create_property(
             average_rating=prop.average_rating,
             average_rent=(float(payload.rent_per_month) if getattr(payload, 'rent_per_month', None) is not None else None),
         )
+    except HTTPException:
+        raise
     except Exception as exc:
         tb = traceback.format_exc()
         logger.exception("create_property failed: %s", exc)
@@ -608,6 +610,8 @@ def list_my_properties(
             except Exception:
                 results[i].average_rent = None
         return results
+    except HTTPException:
+        raise
     except Exception as exc:
         tb = traceback.format_exc()
         logger.exception("list_my_properties failed: %s", exc)

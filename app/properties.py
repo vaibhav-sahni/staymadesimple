@@ -208,6 +208,8 @@ def list_properties(
                 results[idx].average_rent = None
 
         return results
+    except HTTPException:
+        raise
     except Exception as exc:
         tb = traceback.format_exc()
         logger.exception("list_properties failed: %s", exc)
@@ -355,6 +357,11 @@ def create_booking_for_property(property_id: int, payload: BookingCreate, curren
         cust = get_customer_by_user(session, current_user.user_id)
         if not cust:
             raise HTTPException(status_code=404, detail="Customer profile not found in rental DB")
+
+        from .booking_rules import check_date_order, find_conflict
+        check_date_order(payload.start_date, payload.end_date)
+        if find_conflict(session, payload.room_id, payload.start_date, payload.end_date):
+            raise HTTPException(status_code=409, detail="Room is already booked for those dates")
 
         booking = Booking(
             customer_id=cust.customer_id,

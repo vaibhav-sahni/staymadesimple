@@ -20,9 +20,10 @@ class TestSearch:
         rows = client.get("/properties?property_type=Boys PG").json()
         assert [p["property_id"] for p in rows] == [db.prop2_id]
 
-    @pytest.mark.xfail(strict=True, reason="BUG: list_properties has no `except HTTPException: raise`, so its 400 becomes a 500")
     def test_invalid_property_type_is_400(self, client):
-        assert client.get("/properties?property_type=Castle").status_code == 400
+        res = client.get("/properties?property_type=Castle")
+        assert res.status_code == 400
+        assert "Guest House" in res.json()["detail"]  # tells the caller what IS allowed
 
     def test_filter_by_min_rating(self, client, db):
         rows = client.get("/properties?min_rating=4").json()
@@ -53,7 +54,6 @@ class TestSearch:
         assert len(client.get("/properties?limit=1&offset=1").json()) == 1
         assert client.get("/properties?limit=1&offset=5").json() == []
 
-    @pytest.mark.xfail(strict=True, reason="BUG: same 400-becomes-500 problem as an invalid property_type")
     def test_date_range_needs_both_dates(self, client):
         # Rejected before any Postgres-only SQL is built, so it is testable on SQLite.
         assert client.get("/properties?available_from=2026-01-01").status_code == 400
@@ -135,16 +135,47 @@ class TestBooking:
         res = client.post(f"/properties/{db.prop_id}/bookings", headers=as_user("alice"), json={"room_id": db.room1_id})
         assert res.status_code == 422
 
-    @pytest.mark.xfail(strict=True, reason="GAP: double-booking is only prevented by a Postgres constraint, not by app code; SQLite has none")
     def test_cannot_double_book_a_room(self, client, as_user, db):
         url = f"/properties/{db.prop_id}/bookings"
         assert client.post(url, headers=as_user("alice"), json=self.BODY(db.room1_id)).status_code == 201
         assert client.post(url, headers=as_user("bob"), json=self.BODY(db.room1_id)).status_code == 409
 
-    @pytest.mark.xfail(strict=True, reason="GAP: nothing validates end_date > start_date at the API layer")
     def test_end_before_start_is_rejected(self, client, as_user, db):
         body = {"room_id": db.room1_id, "start_date": "2026-10-01", "end_date": "2026-09-01"}
-        assert client.post(f"/properties/{db.prop_id}/bookings", headers=as_user("alice"), json=body).status_code in (400, 422)
+        assert client.post(f"/properties/{db.prop_id}/bookings", headers=as_user("alice"), json=body).status_code == 422
+
+    def test_zero_night_stay_is_rejected(self, client, as_user, db):
+        body = {"room_id": db.room1_id, "start_date": "2026-10-01", "end_date": "2026-10-01"}
+        assert client.post(f"/properties/{db.prop_id}/bookings", headers=as_user("alice"), json=body).status_code == 422
+
+    def test_malformed_date_is_rejected(self, client, as_user, db):
+        body = {"room_id": db.room1_id, "start_date": "tomorrow", "end_date": "2026-10-01"}
+        assert client.post(f"/properties/{db.prop_id}/bookings", headers=as_user("alice"), json=body).status_code == 422
+
+    def test_overlapping_stay_is_a_conflict(self, client, as_user, db, add_booking):
+        add_booking("bob", db.room1_id, start="2026-09-10", end="2026-09-20")
+        for start, end in [("2026-09-01", "2026-09-11"), ("2026-09-19", "2026-09-30"),
+                           ("2026-09-12", "2026-09-15"), ("2026-09-01", "2026-09-30")]:
+            body = {"room_id": db.room1_id, "start_date": start, "end_date": end}
+            res = client.post(f"/properties/{db.prop_id}/bookings", headers=as_user("alice"), json=body)
+            assert res.status_code == 409, (start, end)
+
+    def test_back_to_back_stays_are_allowed(self, client, as_user, db, add_booking):
+        # Checking out on the 20th and checking in on the 20th is fine (end date is exclusive).
+        add_booking("bob", db.room1_id, start="2026-09-10", end="2026-09-20")
+        for start, end in [("2026-09-01", "2026-09-10"), ("2026-09-20", "2026-09-30")]:
+            body = {"room_id": db.room1_id, "start_date": start, "end_date": end}
+            assert client.post(f"/properties/{db.prop_id}/bookings", headers=as_user("alice"), json=body).status_code == 201
+
+    def test_same_dates_in_a_different_room_are_fine(self, client, as_user, db, add_booking):
+        add_booking("bob", db.room1_id, start="2026-09-10", end="2026-09-20")
+        body = {"room_id": db.room2_id, "start_date": "2026-09-10", "end_date": "2026-09-20"}
+        assert client.post(f"/properties/{db.prop_id}/bookings", headers=as_user("alice"), json=body).status_code == 201
+
+    def test_cancelled_booking_does_not_block_the_dates(self, client, as_user, db, add_booking):
+        add_booking("bob", db.room1_id, start="2026-09-10", end="2026-09-20", status="Cancelled")
+        body = {"room_id": db.room1_id, "start_date": "2026-09-10", "end_date": "2026-09-20"}
+        assert client.post(f"/properties/{db.prop_id}/bookings", headers=as_user("alice"), json=body).status_code == 201
 
 
 class TestReviews:
@@ -183,8 +214,18 @@ class TestReviews:
         detail = client.get(f"/properties/{db.prop_id}").json()
         assert detail["reviews"][0]["reviewer_name"] == "Alice"
 
-    @pytest.mark.xfail(strict=True, reason="GAP: rating is any int; 0, -5 or 99 are accepted (should be 1-5)")
     def test_rating_must_be_between_1_and_5(self, client, as_user, db, add_booking):
         add_booking("alice", db.room1_id, start="2020-01-01", end="2020-02-01")
         res = client.post(f"/properties/{db.prop_id}/reviews", headers=as_user("alice"), json={"rating": 99})
-        assert res.status_code in (400, 422)
+        assert res.status_code == 422
+
+    @pytest.mark.parametrize("rating", [0, -1, 6])
+    def test_out_of_range_ratings_are_rejected(self, client, as_user, db, rating):
+        res = client.post(f"/properties/{db.prop_id}/reviews", headers=as_user("alice"), json={"rating": rating})
+        assert res.status_code == 422
+
+    @pytest.mark.parametrize("rating", [1, 5])
+    def test_boundary_ratings_are_accepted(self, client, as_user, db, add_booking, rating):
+        add_booking("alice", db.room1_id, start="2020-01-01", end="2020-02-01")
+        res = client.post(f"/properties/{db.prop_id}/reviews", headers=as_user("alice"), json={"rating": rating})
+        assert res.status_code == 201
